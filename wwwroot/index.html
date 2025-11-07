@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ejercicio 2 - Análisis de Requerimientos con IA</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .proceso-card {
+            border-left: 5px solid #667eea;
+            margin-bottom: 20px;
+        }
+
+        .subproceso-card {
+            background-color: #f8f9fa;
+            border-left: 3px solid #764ba2;
+            margin-left: 20px;
+            margin-bottom: 15px;
+        }
+
+        .caso-uso-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin: 5px;
+        }
+
+        .tipo-1 { background-color: #d4edda; color: #155724; }
+        .tipo-2 { background-color: #d1ecf1; color: #0c5460; }
+        .tipo-3 { background-color: #fff3cd; color: #856404; }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="main-container">
+        <div class="text-center mb-4">
+            <h1 class="text-white mb-2">
+                <i class="fas fa-brain"></i> Análisis de Requerimientos con IA
+            </h1>
+            <p class="text-white">Genera procesos, subprocesos y casos de uso automáticamente</p>
+        </div>
+
+        <div class="row">
+            <!-- Panel de entrada -->
+            <div class="col-md-5">
+                <div class="card">
+                    <div class="card-header">
+                        <h4 class="mb-0"><i class="fas fa-edit"></i> Ingresar Requerimientos</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Descripción de Requerimientos:</label>
+                            <textarea
+                                v-model="requerimientos"
+                                class="form-control"
+                                rows="12"
+                                placeholder="Ejemplo: Sistema de gestión de biblioteca que permita registrar libros, usuarios, préstamos y devoluciones..."
+                                :disabled="analizando"
+                            ></textarea>
+                        </div>
+
+                        <button
+                            @click="analizar"
+                            class="btn btn-primary btn-lg w-100"
+                            :disabled="analizando || !requerimientos.trim()"
+                        >
+                            <span v-if="analizando">
+                                <span class="loading"></span> Analizando...
+                            </span>
+                            <span v-else>
+                                <i class="fas fa-magic"></i> Analizar con IA
+                            </span>
+                        </button>
+
+                        <div v-if="error" class="alert alert-danger mt-3" role="alert">
+                            <i class="fas fa-exclamation-circle"></i> {{ error }}
+                        </div>
+
+                        <div v-if="success" class="alert alert-success mt-3" role="alert">
+                            <i class="fas fa-check-circle"></i> {{ success }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel de resultados -->
+            <div class="col-md-7">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0"><i class="fas fa-list"></i> Procesos Generados</h4>
+                        <button @click="cargarProcesos" class="btn btn-light btn-sm" :disabled="cargando">
+                            <i class="fas fa-sync-alt" :class="{'fa-spin': cargando}"></i> Refrescar
+                        </button>
+                    </div>
+                    <div class="card-body" style="max-height: 600px; overflow-y: auto;">
+                        <div v-if="cargando" class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                        </div>
+
+                        <div v-else-if="procesos.length === 0" class="text-center py-5 text-muted">
+                            <i class="fas fa-inbox fa-3x mb-3"></i>
+                            <p>No hay procesos generados aún</p>
+                            <p class="small">Ingresa requerimientos y haz clic en "Analizar con IA"</p>
+                        </div>
+
+                        <div v-else>
+                            <div v-for="proceso in procesos" :key="proceso.idProceso" class="proceso-card card mb-3 fade-in">
+                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0">
+                                        <i class="fas fa-project-diagram text-primary"></i> {{ proceso.nombre }}
+                                    </h5>
+                                    <button @click="eliminarProceso(proceso.idProceso)" class="btn btn-danger btn-sm">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-muted">{{ proceso.descripcion }}</p>
+
+                                    <div v-for="subproceso in proceso.subprocesos" :key="subproceso.idSubproceso" class="subproceso-card card mb-2">
+                                        <div class="card-body">
+                                            <h6 class="text-secondary">
+                                                <i class="fas fa-sitemap"></i> {{ subproceso.nombre }}
+                                            </h6>
+                                            <p class="small text-muted mb-2">{{ subproceso.descripcion }}</p>
+
+                                            <div class="mt-2">
+                                                <strong class="small">Casos de Uso:</strong>
+                                                <div>
+                                                    <div v-for="casoUso in subproceso.casosUso" :key="casoUso.idCasoUso" class="mt-2 p-2 bg-white rounded">
+                                                        <div class="d-flex justify-content-between align-items-start">
+                                                            <div>
+                                                                <strong>{{ casoUso.nombre }}</strong>
+                                                                <span class="caso-uso-badge ms-2" :class="getTipoBadgeClass(casoUso.tipoCasoUso)">
+                                                                    {{ getTipoTexto(casoUso.tipoCasoUso) }}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                        <p class="small text-muted mb-1">{{ casoUso.descripcion }}</p>
+                                                        <p class="small mb-0"><strong>Actor:</strong> {{ casoUso.actorPrincipal || 'N/A' }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    requerimientos: '',
+                    procesos: [],
+                    analizando: false,
+                    cargando: false,
+                    error: null,
+                    success: null,
+                    apiUrl: 'http://localhost:5010/api'  // URL de la API
+                }
+            },
+            mounted() {
+                this.cargarProcesos();
+            },
+            methods: {
+                async analizar() {
+                    if (!this.requerimientos.trim()) {
+                        this.error = 'Por favor ingrese los requerimientos';
+                        return;
+                    }
+
+                    this.analizando = true;
+                    this.error = null;
+                    this.success = null;
+
+                    try {
+                        const response = await fetch(`${this.apiUrl}/analisis/analizar`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ texto: this.requerimientos })
+                        });
+
+                        if (!response.ok) {
+                            const errorData = await response.json();
+                            throw new Error(errorData.error || 'Error al analizar requerimientos');
+                        }
+
+                        const data = await response.json();
+                        this.success = `¡Análisis completado! Se generaron ${data.procesos} proceso(s)`;
+                        this.requerimientos = '';
+
+                        // Recargar procesos
+                        await this.cargarProcesos();
+                    } catch (error) {
+                        console.error('Error:', error);
+                        this.error = error.message || 'Error al conectar con el servidor';
+                    } finally {
+                        this.analizando = false;
+                    }
+                },
+
+                async cargarProcesos() {
+                    this.cargando = true;
+                    this.error = null;
+
+                    try {
+                        const response = await fetch(`${this.apiUrl}/analisis/procesos`);
+
+                        if (!response.ok) {
+                            throw new Error('Error al cargar procesos');
+                        }
+
+                        this.procesos = await response.json();
+                    } catch (error) {
+                        console.error('Error:', error);
+                        this.error = error.message || 'Error al cargar procesos';
+                    } finally {
+                        this.cargando = false;
+                    }
+                },
+
+                async eliminarProceso(id) {
+                    if (!confirm('¿Está seguro de eliminar este proceso?')) {
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch(`${this.apiUrl}/analisis/procesos/${id}`, {
+                            method: 'DELETE'
+                        });
+
+                        if (!response.ok) {
+                            throw new Error('Error al eliminar proceso');
+                        }
+
+                        this.success = 'Proceso eliminado exitosamente';
+                        await this.cargarProcesos();
+                    } catch (error) {
+                        console.error('Error:', error);
+                        this.error = error.message || 'Error al eliminar proceso';
+                    }
+                },
+
+                getTipoTexto(tipo) {
+                    switch(tipo) {
+                        case 1: return 'CRUD';
+                        case 2: return 'Consulta';
+                        case 3: return 'Proceso';
+                        default: return 'N/A';
+                    }
+                },
+
+                getTipoBadgeClass(tipo) {
+                    switch(tipo) {
+                        case 1: return 'tipo-1';
+                        case 2: return 'tipo-2';
+                        case 3: return 'tipo-3';
+                        default: return '';
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
